@@ -36,12 +36,16 @@ HEADINGS = {
            "mistakes": "Common mistakes", "sourceRefs": "Source notes", "externalRefs": "Further reading",
            "parameters": "Parameters", "commands": "Commands", "actions": "Actions", "warning": "Warning",
            "notes": "Notes", "facts": "Quick facts", "factSheets": "Key facts", "tables": "Tables",
-           "callouts": "Callouts", "links": "See also"},
+           "callouts": "Callouts", "links": "See also", "qas": "Questions", "quotes": "Quotes", "features": "Features",
+           "lookalikes": "Look-alikes", "seasons": "Season calendar", "comparisons": "Comparisons",
+           "media": "Video and audio", "places": "Places"},
     "de": {"figures": "Abbildungen", "tools": "Du brauchst", "steps": "Schritte", "checks": "Prüfen",
            "mistakes": "Häufige Fehler", "sourceRefs": "Quellenhinweise", "externalRefs": "Weiterführend",
            "parameters": "Parameter", "commands": "Befehle", "actions": "Aktionen", "warning": "Warnung",
            "notes": "Notizen", "facts": "Kurzinfo", "factSheets": "Steckbrief", "tables": "Tabellen",
-           "callouts": "Hinweise", "links": "Siehe auch"},
+           "callouts": "Hinweise", "links": "Siehe auch", "qas": "Fragen", "quotes": "Zitate", "features": "Merkmale",
+           "lookalikes": "Verwechslungen", "seasons": "Jahreskalender", "comparisons": "Vergleiche",
+           "media": "Video und Audio", "places": "Orte"},
 }
 HEADING_KEY = {title: key for lang in HEADINGS.values() for key, title in lang.items()}
 FRONT_FIELDS = ("title", "summary", "outcome", "time", "level")
@@ -57,7 +61,18 @@ def entry_kind(kind):
     return RETIRED_KINDS.get(kind, kind)
 CALLOUT_TYPES = ("info", "tip", "caution", "danger")
 TABLE_COLUMNS, TABLE_ROWS = 8, 60
-ENTRY_KEYS = ("facts", "factSheets", "tables", "callouts", "links")
+ENTRY_KEYS = ("facts", "factSheets", "tables", "callouts", "links",
+              # release 2: profiles and comparisons
+              "qas", "quotes", "features", "lookalikes", "seasons", "comparisons", "media", "places")
+# A comparison's option: its name and these four fields, always all four and in this order (the Markdown labels are
+# only for reading; the fields are told apart by their place).
+OPTION_FIELDS = ("what", "good", "bad", "when")
+OPTION_LABELS = {"en": ("What it is", "Good for", "Downsides", "Choose it when"),
+                 "de": ("Was es ist", "Gut für", "Nachteile", "Wählen, wenn")}
+MONTHS = {"en": ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
+          "de": ("Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez")}
+# A clip in a media module: a file of the shelf's media folder (videos, and audio).
+MEDIA_FILE = re.compile(r"^[^/\\\x00-\x1f]{1,200}\.(?:mp4|m4v|webm|ogv|ogg|mov|mkv|mp3|m4a|opus|wav|flac)$", re.I)
 # The first Bothy that reads kinds and these modules. A pack that uses them names it as its minBothy, so older
 # Bothys list the pack as needing a newer Bothy instead of failing on it.
 ENTRIES_MIN_BOTHY = "0.1.2"
@@ -156,6 +171,53 @@ def _item_with_lines(first, text, where):
     return [head] + [f"   {line}" for line in lines[1:]]
 
 
+def _sub_with_lines(first, text, where):
+    """'   - **Name** first line' and the text's further lines indented under it (an item of a block)."""
+    lines = _lines(text, where)
+    head = f"{first} {lines[0]}" if lines[0] else first
+    return [f"   - {head}"] + [f"     {line}" for line in lines[1:]]
+
+
+def _named(text, where):
+    """('Name', 'rest') from '**Name** rest' (the rest may go on over several lines)."""
+    m = re.match(r"^\*\*(.*?)\*\* (.*)$", text, re.S) or re.match(r"^\*\*(.*?)\*\*()$", text, re.S)
+    if not m:
+        raise PackError(f"{where}: an item must start with **Name**")
+    return m.group(1), m.group(2)
+
+
+def _blocks(lines, where, nested=False):
+    """[[heading line, [[item text, [sub-items]]]]] from '1. **Heading**' blocks with '   - ' items. An item's text may
+    go on over lines indented five spaces; with nested, such a line starting '- ' is a sub-item of the item instead."""
+    blocks = []
+    for line in lines:
+        m = re.match(r"^\d+\. (.*)$", line)
+        if m:
+            blocks.append([m.group(1), []])
+        elif blocks and line.startswith("   - "):
+            blocks[-1][1].append([line[5:], []])
+        elif blocks and blocks[-1][1] and nested and line.startswith("     - "):
+            blocks[-1][1][-1][1].append(line[7:])
+        elif blocks and blocks[-1][1] and not nested and line.startswith("     ") and line[5:].strip():
+            blocks[-1][1][-1][0] += "\n" + line[5:]
+        else:
+            raise PackError(f"{where}: unexpected line in a list: {line}")
+    return blocks
+
+
+def _months(months, where):
+    if not isinstance(months, list) or any(type(m) is not int or not 1 <= m <= 12 for m in months) \
+            or months != sorted(set(months)):
+        raise PackError(f"{where}: a season row's months are numbers 1 to 12, in order, each once")
+    return months
+
+
+def _coordinate(value, low, high, where):
+    if type(value) not in (int, float) or not low <= value <= high:
+        raise PackError(f"{where}: a place's latitude is -90 to 90 and its longitude -180 to 180")
+    return value
+
+
 # Guide <-> files ---------------------------------------------------------------------------------------------
 
 def guide_to_files(guide, image_name):
@@ -182,6 +244,38 @@ def guide_to_files(guide, image_name):
             if not 1 <= width <= TABLE_COLUMNS or len(t["rows"]) > TABLE_ROWS or any(len(r) != width for r in t["rows"]):
                 raise PackError(f"{guide['id']}: a table has 1 to {TABLE_COLUMNS} columns and up to {TABLE_ROWS} rows, "
                                 "each row as many cells as the header")
+    # Pictures of features and look-alikes are the entry's own pictures, named here by their file.
+    fig_file = {fig["src"]: "images/" + image_name(fig["src"]) for fig in guide.get("figures", [])}
+
+    def picture_meta(item, where_):
+        if "picture" not in item:
+            return {}
+        if item["picture"] not in fig_file:
+            raise PackError(f"{guide['id']}: {where_} shows a picture that isn't one of the entry's pictures")
+        return {"picture": fig_file[item["picture"]]}
+
+    if "features" in guide:
+        structure["features"] = [{"rows": [picture_meta(r, "a feature") for r in block["rows"]]} for block in guide["features"]]
+    if "lookalikes" in guide:
+        structure["lookalikes"] = [{"items": [picture_meta(i, "a look-alike") for i in block["items"]]}
+                                   for block in guide["lookalikes"]]
+    if "seasons" in guide:
+        structure["seasons"] = [{"rows": [{"months": _months(r["months"], guide["id"])} for r in block["rows"]]}
+                                for block in guide["seasons"]]
+    if "comparisons" in guide:
+        for block in guide["comparisons"]:
+            if not 1 <= len(block["options"]) <= 4:
+                raise PackError(f"{guide['id']}: a comparison has 1 to 4 options")
+    if "media" in guide:
+        for block in guide["media"]:
+            for item in block["items"]:
+                if not isinstance(item.get("file"), str) or not MEDIA_FILE.match(item["file"]):
+                    raise PackError(f"{guide['id']}: a clip is a video or audio file of the shelf's media folder")
+        structure["media"] = [{"items": [{"file": i["file"]} for i in block["items"]]} for block in guide["media"]]
+    if "places" in guide:
+        structure["places"] = [{"items": [{"lat": _coordinate(i.get("lat"), -90, 90, guide["id"]),
+                                           "lon": _coordinate(i.get("lon"), -180, 180, guide["id"])} for i in block["items"]]}
+                               for block in guide["places"]]
     structure["figures"] = []
     for fig in guide.get("figures", []):
         item = {k: v for k, v in fig.items() if k not in ("alt", "legend")}
@@ -263,6 +357,51 @@ def guide_to_files(guide, image_name):
             links.append(f"{i}. **{_label(block['title'][lang], where)}**")
             links += [f"   - {_one_line(item['label'][lang], where)}" for item in block["items"]]
         section("links", links)
+        qas = []
+        for i, b in enumerate(guide.get("qas", []), 1):
+            qas.append(f"{i}. **{_label(b['title'][lang], where)}**")
+            for item in b["items"]:
+                qas += _sub_with_lines(f"**{_label(item['q'][lang], where)}**", item["a"][lang], where)
+        section("qas", qas)
+        section("quotes", [line for i, q in enumerate(guide.get("quotes", []), 1)
+                           for line in _item_with_lines(f"{i}. **{_label(q['source'][lang], where)}**", q["text"][lang], where)])
+        feats = []
+        for i, b in enumerate(guide.get("features", []), 1):
+            feats.append(f"{i}. **{_label(b['title'][lang], where)}**")
+            feats += [f"   - {_fact(r['label'][lang], r['value'][lang], where)}" for r in b["rows"]]
+        section("features", feats)
+        looks = []
+        for i, b in enumerate(guide.get("lookalikes", []), 1):
+            looks.append(f"{i}. **{_label(b['title'][lang], where)}**")
+            for item in b["items"]:
+                looks += _sub_with_lines(f"**{_label(item['name'][lang], where)}**", item["text"][lang], where)
+        section("lookalikes", looks)
+        seasons = []
+        for i, b in enumerate(guide.get("seasons", []), 1):
+            seasons.append(f"{i}. **{_label(b['title'][lang], where)}**")
+            seasons += [f"   - {_fact(r['label'][lang], ', '.join(MONTHS[lang][m - 1] for m in r['months']), where)}"
+                        for r in b["rows"]]
+        section("seasons", seasons)
+        comps = []
+        for i, b in enumerate(guide.get("comparisons", []), 1):
+            comps.append(f"{i}. **{_label(b['title'][lang], where)}**")
+            for option in b["options"]:
+                comps.append(f"   - **{_label(option['name'][lang], where)}**")
+                comps += [f"     - {_fact(word, option[key][lang], where)}"
+                          for key, word in zip(OPTION_FIELDS, OPTION_LABELS[lang])]
+        section("comparisons", comps)
+        media = []
+        for i, b in enumerate(guide.get("media", []), 1):
+            media.append(f"{i}. **{_label(b['title'][lang], where)}**")
+            media += [f"   - {_one_line(item['label'][lang], where)}" for item in b["items"]]
+        section("media", media)
+        places = []
+        for i, b in enumerate(guide.get("places", []), 1):
+            places.append(f"{i}. **{_label(b['title'][lang], where)}**")
+            for item in b["items"]:
+                note = _one_line(item["note"][lang], where)
+                places.append(f"   - **{_label(item['name'][lang], where)}**" + (f" {note}" if note else ""))
+        section("places", places)
         section("checks", [f"- {_one_line(t[lang], where)}" for t in guide.get("checks", [])])
         section("mistakes", [f"- {_one_line(t[lang], where)}" for t in guide.get("mistakes", [])])
         section("sourceRefs", [f"{i}. {_one_line(r['note'][lang], where)}" for i, r in enumerate(guide.get("sourceRefs", []), 1)])
@@ -478,6 +617,82 @@ def files_to_guide(structure, texts, figure_src):
                         "items": [{"to": item["to"], "label": {l: blocks[l][i][1][j] for l in LANGS}}
                                   for j, item in enumerate(meta["items"])]})
         built["links"] = out
+    # Release 2: Q&A, quotes, features, look-alikes, season calendar, comparisons, media, places.
+    blocks_of = lambda key, nested=False: {l: _blocks(parsed[l][1].get(key, []), where, nested) for l in LANGS}
+    picture_src = {meta["file"]: built["figures"][i]["src"]
+                   for i, meta in enumerate(structure.get("figures", [])) if i < len(built.get("figures", []))}
+
+    def with_picture(item, meta):
+        if meta.get("picture") in picture_src:
+            item["picture"] = picture_src[meta["picture"]]
+        return item
+
+    if "qas" in structure["fieldOrder"]:
+        b = blocks_of("qas")
+        built["qas"] = []
+        for i in range(len(b["en"])):
+            items = {l: [_named(text, where) for text, _ in b[l][i][1]] for l in LANGS}
+            built["qas"].append({"title": {l: heading_of(b[l][i][0]) for l in LANGS},
+                                 "items": [{"q": {l: items[l][j][0] for l in LANGS}, "a": {l: items[l][j][1] for l in LANGS}}
+                                           for j in range(len(items["en"]))]})
+    if "quotes" in structure["fieldOrder"]:
+        q = text_items("quotes")
+        built["quotes"] = []
+        for i in range(len(q["en"])):
+            parts = {l: _named(q[l][i], where) for l in LANGS}
+            built["quotes"].append({"source": {l: parts[l][0] for l in LANGS}, "text": {l: parts[l][1] for l in LANGS}})
+    if "features" in structure["fieldOrder"]:
+        b = blocks_of("features")
+        built["features"] = []
+        for i, meta in enumerate(structure.get("features", [])):
+            rows = {l: [_parse_fact(text, where) for text, _ in b[l][i][1]] for l in LANGS}
+            built["features"].append({"title": {l: heading_of(b[l][i][0]) for l in LANGS},
+                                      "rows": [with_picture({"label": {l: rows[l][j][0] for l in LANGS},
+                                                             "value": {l: rows[l][j][1] for l in LANGS}}, meta["rows"][j])
+                                               for j in range(len(rows["en"]))]})
+    if "lookalikes" in structure["fieldOrder"]:
+        b = blocks_of("lookalikes")
+        built["lookalikes"] = []
+        for i, meta in enumerate(structure.get("lookalikes", [])):
+            items = {l: [_named(text, where) for text, _ in b[l][i][1]] for l in LANGS}
+            built["lookalikes"].append({"title": {l: heading_of(b[l][i][0]) for l in LANGS},
+                                        "items": [with_picture({"name": {l: items[l][j][0] for l in LANGS},
+                                                                "text": {l: items[l][j][1] for l in LANGS}}, meta["items"][j])
+                                                  for j in range(len(items["en"]))]})
+    if "seasons" in structure["fieldOrder"]:
+        b = blocks_of("seasons")
+        built["seasons"] = []
+        for i, meta in enumerate(structure.get("seasons", [])):
+            rows = {l: [_parse_fact(text, where) for text, _ in b[l][i][1]] for l in LANGS}
+            built["seasons"].append({"title": {l: heading_of(b[l][i][0]) for l in LANGS},
+                                     "rows": [{"label": {l: rows[l][j][0] for l in LANGS}, "months": list(meta["rows"][j]["months"])}
+                                              for j in range(len(rows["en"]))]})
+    if "comparisons" in structure["fieldOrder"]:
+        b = blocks_of("comparisons", nested=True)
+        built["comparisons"] = []
+        for i in range(len(b["en"])):
+            options = []
+            for j in range(len(b["en"][i][1])):
+                fields = {l: [_parse_fact(text, where)[1] for text in b[l][i][1][j][1]] for l in LANGS}
+                if any(len(fields[l]) != len(OPTION_FIELDS) for l in LANGS):
+                    raise PackError(f"{where}: a comparison's option has {len(OPTION_FIELDS)} fields")
+                options.append({"name": {l: heading_of(b[l][i][1][j][0]) for l in LANGS},
+                                **{key: {l: fields[l][n] for l in LANGS} for n, key in enumerate(OPTION_FIELDS)}})
+            built["comparisons"].append({"title": {l: heading_of(b[l][i][0]) for l in LANGS}, "options": options})
+    if "media" in structure["fieldOrder"]:
+        b = blocks_of("media")
+        built["media"] = [{"title": {l: heading_of(b[l][i][0]) for l in LANGS},
+                           "items": [{"file": item["file"], "label": {l: b[l][i][1][j][0] for l in LANGS}}
+                                     for j, item in enumerate(meta["items"])]}
+                          for i, meta in enumerate(structure.get("media", []))]
+    if "places" in structure["fieldOrder"]:
+        b = blocks_of("places")
+        built["places"] = []
+        for i, meta in enumerate(structure.get("places", [])):
+            items = {l: [_named(text, where) for text, _ in b[l][i][1]] for l in LANGS}
+            built["places"].append({"title": {l: heading_of(b[l][i][0]) for l in LANGS},
+                                    "items": [{"name": {l: items[l][j][0] for l in LANGS}, "note": {l: items[l][j][1] for l in LANGS},
+                                               "lat": item["lat"], "lon": item["lon"]} for j, item in enumerate(meta["items"])]})
     for key in ("sourceRefs", "externalRefs"):
         if key in structure["fieldOrder"]:
             notes = numbered(key)
