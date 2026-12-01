@@ -1,16 +1,22 @@
 # Contributing guides and protocols
 
-Thank you for sharing what you know. Every pack here ends up on decks people rely on when things go wrong, so the bar is simple: correct, clear, checkable, and free to share.
+Every pack here ends up on decks that people use when things go wrong. A guide should be correct, clear, backed by sources, and free to share.
+
+## On the community site
+
+Most guides are written on the Bothy community site, in the same editor Bothy has on the device. Join the [Discord](https://discord.gg/wCFtBQZxW2), accept the rules, and ask for the **Content Creator** role in `#get-access`. Once you're approved, you get the link to the site in your ticket, and the contribution guide on the Discord shows each step. Moderators review every guide, and the site adds the published ones to this collection by itself.
+
+The rest of this page is for sharing guides from a Bothy, or with git.
 
 ## 1. Write it on your deck
 
-Open **Knowledge**, tap the pencil, and write in the editor. It has a built-in *How to write a guide*. The essentials:
+Open **Knowledge**, tap the pencil (**Edit guides**), and write in the editor. What makes a good guide:
 
 - One task per guide; the title says what you do.
 - Steps: one action each, with numbers, times and amounts.
 - The warning names the one thing that can hurt someone.
 - Name your sources (book and page, or a reliable website) in the source notes.
-- Write both English and German. If you can only write one, say so in the pull request; someone else can translate.
+- Write in English. Guides are written in English on every Bothy, whatever language its screens are set to.
 
 ## 2. Pictures
 
@@ -20,15 +26,15 @@ The same goes for PDFs attached to a source: only openly licensed ones are share
 
 ## 3. Send it
 
-The easy way, no git needed:
+Without git:
 
-1. On your Bothy, in edit mode, tap **Share**. Choose the guide, its shelf, or all of My guides, and give it a name. Bothy makes the file and leaves out pictures that can't be shared.
+1. On your Bothy, in edit mode, tap **Share**. Choose the entry, its shelf, or all of My entries, and give it a name. Bothy makes the file and leaves out pictures that can't be shared.
 2. Scan the first QR code with your phone (or find the file in the Files app), then open the second one: the **Share guides** form here on GitHub.
 3. Attach the file, say a sentence about it and its sources, tick the two boxes, and submit.
 
 A robot checks the file within a few minutes and answers on the form. If something needs fixing, fix it in Bothy, share again, and edit the form with the new file; it checks again. If all is well, it opens a pull request and a maintainer reviews it. Sending an updated version of a pack that's already here works the same way; the robot raises its version.
 
-The git way: unzip the file (one folder, named after the pack), copy that folder into `packs/knowledge/` in your fork, raise `version` in `pack.json` if the pack is already here, and open a pull request.
+With git: unzip the file (one folder, named after the pack), copy that folder into `packs/knowledge/` in your fork, raise `version` in `pack.json` if the pack is already here, and open a pull request.
 
 ## 4. Checks and review
 
@@ -41,7 +47,7 @@ python3 tools/check.py
 
 It checks the format, the licences, that every picture is real and safe, sizes (2 MB per picture, 50 MB per pack), that versions go up, and that no guide is in two packs on the same shelf.
 
-Then a maintainer reads the content. We check that steps are safe and complete, that sources back them up, and that both languages say the same thing.
+Then a maintainer reads the content. We check that steps are safe and complete, and that sources back them up.
 
 ## Medical protocols
 

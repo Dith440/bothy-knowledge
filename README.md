@@ -2,11 +2,11 @@
 
 Guides and medical protocols for [Bothy](https://github.com/Dith440/bothy) decks, written and reviewed by the people who use them. Everything here can be shared: texts and pictures are under open licences, mostly CC BY-SA 4.0.
 
-> **Status: not public yet.** There are no guides in it yet.
+> The collection is empty for now: the first guides are still being written. Want to write one? Join the [Discord](https://discord.gg/wCFtBQZxW2).
 
 ## Getting packs onto a deck
 
-On the deck, open **Knowledge**, tap the pencil, then **Get guides**: install or update packs from this collection there. Or in a terminal:
+On the deck, open **Knowledge** and tap **Community** (the download button at the top): it installs and updates packs from this collection. Or in a terminal:
 
 ```sh
 bothy content knowledge list                 # what's in the collection, and what's installed
@@ -36,7 +36,7 @@ A pack that needs a newer Bothy names the oldest one in `pack.json` (`"minBothy"
 
 ## Contributing
 
-Write guides on your Bothy (Knowledge → pencil), tap **Share**, and attach the file it makes to the [Share guides form](../../issues/new?template=share-guides.yml). A robot checks it and prepares the addition; a maintainer reads it before it goes live. More in [CONTRIBUTING.md](CONTRIBUTING.md).
+Most guides are written on the Bothy community site: join the [Discord](https://discord.gg/wCFtBQZxW2) and ask for the Content Creator role in `#get-access`. You can also write on your Bothy (Knowledge → the pencil), tap **Share**, and attach the file it makes to the [Share guides form](../../issues/new?template=share-guides.yml). A robot checks it and prepares the addition; a maintainer reads it before it goes live. More in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
