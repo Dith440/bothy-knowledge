@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      # The community site (contribute.bothy.cloud) writes only its own pack, from its own branch.
+      # The community site writes only its own pack, from its own branch.
       - name: The community site's pull request changes only its pack
         if: github.head_ref == 'community-sync'
         run: |
