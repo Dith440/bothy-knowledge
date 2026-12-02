@@ -7,6 +7,9 @@ A pack passes when:
   - it is a valid pack that compiles, in packs/knowledge/<id>/ or packs/medical/<id>/ (folder name = pack id)
   - it holds only text, JSON, pictures and PDFs; every picture is a real picture, every PDF a real PDF, and SVGs
     carry no scripts
+  - no PDF carries active content (scripts, automatic actions, attached files, media, links to programs or other
+    files), is password-protected or can't be read: the rules a Bothy applies when it installs a pack. Clean one with
+    python3 tools/vendor/bothy_pdf_clean.py FILE.pdf (needs pikepdf)
   - the texts, every picture and every PDF have an open licence (CC BY-SA 4.0, CC BY 4.0, CC0, public domain), and
     every picture and PDF says who made it and where it comes from
   - pack.json has a title and a description (English, German or both), a version (1.2.3) and its authors
@@ -32,6 +35,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(HERE, "vendor"))
 import bothy_packs  # noqa: E402
 import bothy_pack_files  # noqa: E402
+import bothy_pdf_clean  # noqa: E402
 
 KINDS = ("knowledge", "medical")
 MAX_PICTURE = 2 * 1024 ** 2
@@ -68,6 +72,21 @@ def changed(ref, kind, name):
     out = subprocess.run(["git", "diff", "--name-only", ref, "--", f"packs/{kind}/{name}"], cwd=ROOT,
                          capture_output=True, text=True).stdout
     return bool(out.strip())
+
+
+def pdf_problems(full, rel):
+    """What keeps a Bothy from taking this PDF as it is (bothy_pdf_clean, the same rules)."""
+    try:
+        import pikepdf  # noqa: F401
+    except ImportError:
+        return [f"{rel}: checking PDFs needs pikepdf (pip install pikepdf)"]
+    try:
+        _, removed = bothy_pdf_clean.clean_bytes(open(full, "rb").read(), rel)
+    except bothy_pdf_clean.PdfProblem as exc:
+        return [str(exc)]
+    if removed:
+        return [f"{rel} carries {bothy_pdf_clean.describe(removed)}; clean it: python3 tools/vendor/bothy_pdf_clean.py {os.path.relpath(full, ROOT).replace(os.sep, '/')}"]
+    return []
 
 
 def check_withdrawn(kind, name, path, args):
@@ -136,6 +155,8 @@ def check_pack(kind, name, path, args):
                 problems.append(f"{rel}: packs hold only text, JSON, pictures and PDFs")
             elif fname.lower().endswith(bothy_pack_files.PICTURE_EXT) and size > MAX_PICTURE:
                 problems.append(f"{rel} is {size / 1e6:.1f} MB; pictures may be 2 MB at most (the Bothy editor shrinks them)")
+            elif fname.lower().endswith(bothy_pack_files.DOCUMENT_EXT):
+                problems += pdf_problems(full, rel)
     if total > MAX_PACK:
         problems.append(f"the pack is {total / 1e6:.0f} MB; packs may be 50 MB at most (split it)")
     if kind == "medical":

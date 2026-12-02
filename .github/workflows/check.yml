@@ -28,8 +28,8 @@ jobs:
             echo "$outside"
             exit 1
           fi
-      - name: Pillow, to check that every picture is a real picture
-        run: pip install --quiet pillow
+      - name: Pillow and pikepdf, to check that every picture is a real picture and every PDF a clean one
+        run: pip install --quiet pillow pikepdf==10.18.2
       - name: Check every pack (a changed pack needs a higher version)
         run: |
           if [ -n "${{ github.base_ref }}" ]; then

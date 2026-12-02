@@ -8,8 +8,10 @@ device (see bothy_packs). Two kinds of export:
                 (with whatever shows them); the pack is marked shareable
 
 Importing checks a file before anything is written: zip safety (paths, links, sizes), the pack format, that every
-picture is a real picture and SVGs carry no scripts, and that the pack compiles. Then it is added as a new pack,
-replaces the pack with the same id (the old one is kept aside), or is added as a copy under a new id.
+picture is a real picture and SVGs carry no scripts, and that the pack compiles. Every PDF is rewritten without
+scripts, automatic actions and attached files (bothy_pdf_clean); one that is password-protected or can't be read
+stops the import. Then it is added as a new pack, replaces the pack with the same id (the old one is kept aside),
+or is added as a copy under a new id.
 """
 import datetime
 import io
@@ -21,6 +23,7 @@ import tempfile
 import zipfile
 
 import bothy_packs
+import bothy_pdf_clean
 from bothy_packs import PackError, SLUG, CATEGORY_IMAGES
 
 OPEN_LICENCES = ("CC0", "CC0 1.0", "CC BY 4.0", "CC BY-SA 4.0", "Public domain")
@@ -409,6 +412,19 @@ def _validate(pack_dir):
                 _read(path)
 
 
+def _clean_pdfs(pack_dir):
+    """Rewrite every PDF in pack_dir without active content. Returns how many had some; raises PackError."""
+    cleaned = 0
+    for root, _, files in os.walk(pack_dir):
+        for name in sorted(files):
+            if name.lower().endswith(DOCUMENT_EXT):
+                try:
+                    cleaned += bool(bothy_pdf_clean.clean_file(os.path.join(root, name)))
+                except bothy_pdf_clean.PdfProblem as exc:
+                    raise PackError(str(exc))
+    return cleaned
+
+
 def _safe_extract(zip_path, dest):
     """Extract a pack file into dest after checking every entry; returns the pack folder inside dest."""
     try:
@@ -493,7 +509,7 @@ def inspect(zip_path, packs_root, staging_root):
 
 def install(zip_path, packs_root, staging_root, mode="new", new_id=None, keep_root=None):
     """Install a pack file. mode: "new" (the id must be free), "replace" (the pack with the same id is moved into
-    keep_root), or "copy" (installed under new_id). Returns {"id", "summary", "replaced"}."""
+    keep_root), or "copy" (installed under new_id). Returns {"id", "summary", "replaced", "pdfsCleaned"}."""
     os.makedirs(staging_root, exist_ok=True)
     work = tempfile.mkdtemp(prefix="import-", dir=staging_root)
     try:
@@ -502,6 +518,7 @@ def install(zip_path, packs_root, staging_root, mode="new", new_id=None, keep_ro
         if meta.get("id") != os.path.basename(folder):
             raise PackError("the folder name in the pack file doesn't match its pack id")
         _validate(folder)
+        pdfs_cleaned = _clean_pdfs(folder)
         pack_id = meta["id"]
         if mode == "copy":
             if not new_id or not SLUG.match(new_id):
@@ -525,7 +542,7 @@ def install(zip_path, packs_root, staging_root, mode="new", new_id=None, keep_ro
                 shutil.rmtree(os.path.join(keep_root, old), ignore_errors=True)
         os.makedirs(packs_root, exist_ok=True)
         shutil.move(folder, target)
-        return {"id": pack_id, "summary": summary(target), "replaced": replaced}
+        return {"id": pack_id, "summary": summary(target), "replaced": replaced, "pdfsCleaned": pdfs_cleaned}
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
