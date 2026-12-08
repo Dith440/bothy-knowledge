@@ -1,0 +1,48 @@
+{
+ "id": "guide-e0628e96b96f5636cb43c3ca7d6baca8",
+ "fieldOrder": [
+  "id",
+  "categoryId",
+  "sectionId",
+  "risk",
+  "title",
+  "summary",
+  "outcome",
+  "time",
+  "level",
+  "tools",
+  "steps",
+  "checks",
+  "mistakes",
+  "warning",
+  "notes",
+  "layout",
+  "parameters",
+  "commands",
+  "figures",
+  "sourceRefs",
+  "externalRefs"
+ ],
+ "sectionId": "finding",
+ "categoryId": "water",
+ "risk": "normal",
+ "layout": [],
+ "figures": [],
+ "sourceRefs": [
+  {
+   "sourceId": "source-e0628e96b96f5636cb43c3ca7d6baca8",
+   "fieldOrder": [
+    "sourceId",
+    "note"
+   ]
+  }
+ ],
+ "externalRefs": [],
+ "commands": [],
+ "actions": [],
+ "warningOrder": [
+  "title",
+  "text"
+ ],
+ "parametersOrder": []
+}
